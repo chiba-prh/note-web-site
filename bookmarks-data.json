@@ -121,7 +121,7 @@
     {
       "id": "mwxbnqn5elzaf",
       "url": "https://pinstock.jp/",
-      "title": "",
+      "title": "PinStock（ピンストック）| 外回り営業チームの地図管理・訪問記録SaaS",
       "memo": "",
       "group": "",
       "created": 1795683612065
@@ -129,10 +129,26 @@
     {
       "id": "mwya0c6g0tum2",
       "url": "https://team.chokucall.jp/",
-      "title": "",
+      "title": "チョクコール｜部署直通型の営業支援",
       "memo": "",
       "group": "",
       "created": 1795741306792
+    },
+    {
+      "id": "mx1iq5uv0w63q",
+      "url": "https://www.aitechworld.info/",
+      "title": "",
+      "memo": "松尾研究室",
+      "group": "",
+      "created": 1795937347111
+    },
+    {
+      "id": "mx1irb0nc93cd",
+      "url": "https://tematoku.com/rental-property-management",
+      "title": "",
+      "memo": "",
+      "group": "",
+      "created": 1795937400455
     }
   ]
 }
