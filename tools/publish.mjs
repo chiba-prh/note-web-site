@@ -137,6 +137,7 @@ function main() {
   }
 
   // 判断済みのものだけ公開用に並べる（判断できなかったものは載せない）
+  // ここに書いた項目だけが公開される。届いたメールの文章（mail）は入れない（AIにも見せない）
   const items = [];
   for (const i of raw.items) {
     const c = cache[keyOf(i)];

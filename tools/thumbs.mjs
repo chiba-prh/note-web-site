@@ -4,6 +4,7 @@
 //   そのサイトを、このPCの Chrome（無ければ Edge）で画面を出さずに開いて撮る。
 //   撮るのは「まだ無いもの」と「URLが変わったもの」だけ。消したサイトの画像は片付ける。
 //   3回続けて撮れなかったサイトは、それ以上は自動では試さない（--retry で試し直す）。
+//   最後に、タイトルを空で追加したサイトのタイトルも取っておく（tools/titles.mjs → thumbs/titles.js）。
 //   画像は公開しない（.gitignore 済み）。毎日12時の publish.mjs の最後に実行される。
 //
 //   node tools/thumbs.mjs          足りない分だけ撮る
@@ -17,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { stripTracking } from './url.mjs';
 import { syncRawFromBrowser } from './browser-data.mjs';
+import { fillTitles } from './titles.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = join(ROOT, 'bookmarks-raw.json');
@@ -60,7 +62,7 @@ function shoot(browser, url, out) {
   }
 }
 
-function main() {
+async function main() {
   try {
     const r = syncRawFromBrowser();
     if (r.changed) log(r.note);
@@ -104,7 +106,13 @@ function main() {
 
   if (made || failed) log(`${made} 件作成${failed ? ` / ${failed} 件失敗` : ''}`);
   else console.log('サムネイルは全部そろっています');
+
+  // タイトルを空で追加したサイトのタイトルを取っておく（ページが次に開いたとき取り込む）
+  try {
+    const got = await fillTitles(raw.items, join(DIR, 'titles.js'));
+    if (got.length) log(`タイトルを ${got.length} 件取得（${got.join('、')}）`);
+  } catch (e) { log('タイトルを取得できませんでした: ' + e.message); }
 }
 
-try { main(); }
+try { await main(); }
 catch (e) { log('エラー: ' + e.message); process.exitCode = 1; }

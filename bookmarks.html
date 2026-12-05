@@ -66,6 +66,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 .card a.title:hover{color:var(--accent);text-decoration:underline}
 .card .url{font-size:12px;color:var(--muted);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .memo{white-space:pre-wrap;font-size:13px}
+.card .mail{font-size:12px;cursor:default}
+.card .mail summary{cursor:pointer;color:var(--muted);user-select:none}
+.card .mail summary:hover{color:var(--accent)}
+.card .mail pre{margin:6px 0 2px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;
+  font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;cursor:text}
 .card .foot{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-top:4px}
 .card .foot .tag{background:var(--bg);border-radius:20px;padding:1px 8px}
 .card .foot .sp{flex:1}
@@ -109,10 +114,11 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
   <main>
     <div class="addbox">
       <input id="url" placeholder="URL を貼り付け（Enter で追加）">
-      <input id="title" placeholder="タイトル（空ならドメイン名）">
+      <input id="title" placeholder="タイトル（空なら翌12時に自動で入る）">
       <select id="group"></select>
       <button class="btn primary" id="addBtn">追加</button>
       <textarea id="memo" placeholder="メモ（どこが面白いか など・任意）"></textarea>
+      <textarea id="mail" placeholder="届いたメールの文章（任意・貼り付け可。GitHub には公開されません）"></textarea>
     </div>
 
     <div class="bar">
@@ -135,6 +141,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
     <input id="eTitle" placeholder="タイトル">
     <select id="eGroup"></select>
     <textarea id="eMemo" rows="4" placeholder="メモ"></textarea>
+    <textarea id="eMail" rows="8" placeholder="届いたメールの文章（GitHub には公開されません）"></textarea>
     <div class="row">
       <button class="btn" value="cancel" formnovalidate>キャンセル</button>
       <button class="btn primary" value="ok">保存</button>
@@ -319,8 +326,8 @@ function addItem(){
   const url = normUrl($('url').value);
   if(!url){ $('url').focus(); return; }
   if(state.items.some(i=>i.url===url) && !confirm('このURLはもう登録されています。追加しますか？')) return;
-  state.items.push({ id:uid(), url, title:$('title').value.trim(), memo:$('memo').value.trim(), group:$('group').value, created:Date.now() });
-  $('url').value = $('title').value = $('memo').value = '';
+  state.items.push({ id:uid(), url, title:$('title').value.trim(), memo:$('memo').value.trim(), mail:$('mail').value.trim(), group:$('group').value, created:Date.now() });
+  $('url').value = $('title').value = $('memo').value = $('mail').value = '';
   save(); render(); toast('追加しました'); $('url').focus();
 }
 $('addBtn').onclick = addItem;
@@ -329,7 +336,7 @@ for(const id of ['url','title']) $(id).addEventListener('keydown', e => { if(e.k
 function renderList(){
   const q = $('search').value.trim().toLowerCase();
   let items = state.items.filter(i => current===ALL || i.group===current);
-  if(q) items = items.filter(i => [i.title,i.url,i.memo,groupName(i.group)].join(' ').toLowerCase().includes(q));
+  if(q) items = items.filter(i => [i.title,i.url,i.memo,i.mail||'',groupName(i.group)].join(' ').toLowerCase().includes(q));
   const sort = $('sort').value;
   items.sort((a,b) => sort==='old' ? a.created-b.created
     : sort==='title' ? (a.title||host(a.url)).localeCompare(b.title||host(b.url),'ja')
@@ -351,10 +358,12 @@ function renderList(){
       </div>
       <a class="url" href="${esc(i.url)}" target="_blank" rel="noopener" draggable="false">${esc(i.url)}</a>
       ${i.memo ? `<div class="memo">${esc(i.memo)}</div>` : ''}
+      ${i.mail ? `<details class="mail"><summary>✉ 届いたメール</summary><pre>${esc(i.mail)}</pre></details>` : ''}
       <div class="foot">
         <span class="tag">📁 ${esc(groupName(i.group))}</span>
         <span>${new Date(i.created).toLocaleDateString('ja-JP')}</span>
         <span class="sp"></span>
+        ${i.mail ? '<button data-act="copymail" title="メールの文章をコピー">✉</button>' : ''}
         <button data-act="copy" title="URLをコピー">⧉</button>
         <button data-act="edit" title="編集">✎</button>
         <button data-act="del" class="del" title="削除">✕</button>
@@ -367,7 +376,7 @@ $('list').addEventListener('click', e => {
   if(!act){
     // リンク以外のカード部分をクリックしても開く
     const c = e.target.closest('.card');
-    if(c && !e.target.closest('a')) window.open(state.items.find(i=>i.id===c.dataset.id).url, '_blank', 'noopener');
+    if(c && !e.target.closest('a, .mail')) window.open(state.items.find(i=>i.id===c.dataset.id).url, '_blank', 'noopener');
     return;
   }
   const item = state.items.find(i=>i.id===e.target.closest('.card').dataset.id);
@@ -376,14 +385,17 @@ $('list').addEventListener('click', e => {
     state.items = state.items.filter(i=>i!==item); save(); render();
   }else if(act==='copy'){
     navigator.clipboard.writeText(item.url).then(()=>toast('URLをコピーしました'), ()=>toast('コピーできませんでした'));
+  }else if(act==='copymail'){
+    navigator.clipboard.writeText(item.mail || '').then(()=>toast('メールの文章をコピーしました'), ()=>toast('コピーできませんでした'));
   }else if(act==='edit'){
     editingId = item.id;
-    $('eUrl').value = item.url; $('eTitle').value = item.title; $('eMemo').value = item.memo; $('eGroup').value = item.group;
+    $('eUrl').value = item.url; $('eTitle').value = item.title; $('eMemo').value = item.memo; $('eMail').value = item.mail || ''; $('eGroup').value = item.group;
     $('editDlg').showModal();
   }
 });
 $('list').addEventListener('dragstart', e => {
   const c = e.target.closest('.card'); if(!c) return;
+  if(e.target.closest && e.target.closest('.mail pre')){ e.preventDefault(); return; }   // メール文章の上ではカードを動かさない
   e.dataTransfer.setData('text/x-item', c.dataset.id); c.classList.add('dragging');
 });
 $('list').addEventListener('dragend', e => { const c=e.target.closest('.card'); if(c) c.classList.remove('dragging'); });
@@ -392,7 +404,7 @@ $('editDlg').addEventListener('close', () => {
   if($('editDlg').returnValue!=='ok') return;
   const item = state.items.find(i=>i.id===editingId); if(!item) return;
   item.url = normUrl($('eUrl').value) || item.url;
-  item.title = $('eTitle').value.trim(); item.memo = $('eMemo').value.trim(); item.group = $('eGroup').value;
+  item.title = $('eTitle').value.trim(); item.memo = $('eMemo').value.trim(); item.mail = $('eMail').value.trim(); item.group = $('eGroup').value;
   save(); render(); toast('保存しました');
 });
 
@@ -424,7 +436,26 @@ $('importFile').onchange = async e => {
 };
 
 function render(){ renderGroups(); renderList(); }
+
+/* ---------- 自動で取ったタイトルを入れる ----------
+   タイトルを空で追加したサイトは、毎日の自動処理（tools/titles.mjs）がタイトルを取って thumbs/titles.js に書く。
+   それを読み込み、空のままのサイトに入れて保存する（URLを変えていたら入れない）。 */
+function applyAutoTitles(){
+  const auto = window.AUTO_TITLES || {};
+  let n = 0;
+  for(const i of state.items){
+    const a = auto[i.id];
+    if(!i.title && a && a.url === i.url && typeof a.title === 'string' && a.title){ i.title = a.title; n++; }
+  }
+  if(n){ save(); render(); toast(`タイトルを ${n} 件、自動で入れました`); }
+}
 render();
+{
+  const s = document.createElement('script');
+  s.src = 'thumbs/titles.js?' + Date.now();   // 無ければ何もしない
+  s.onload = applyAutoTitles;
+  document.head.appendChild(s);
+}
 </script>
 </body>
 </html>
