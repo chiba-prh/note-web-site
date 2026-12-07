@@ -189,6 +189,25 @@
       "memo": "",
       "group": "",
       "created": 1796609100575
+    },
+    {
+      "id": "mxcwpmont72eo",
+      "url": "https://seminar-lp-20261208.vercel.app/",
+      "title": "",
+      "memo": "",
+      "group": "",
+      "created": 1796625964823
+    }
+  ],
+  "instagram": [
+    {
+      "id": "inbox-rinco-ai-life",
+      "handle": "rinco_ai_life",
+      "url": "https://www.instagram.com/rinco_ai_life/",
+      "name": "",
+      "memo": "",
+      "group": "",
+      "created": 1796623471661
     }
   ]
 }
