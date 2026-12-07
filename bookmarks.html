@@ -748,7 +748,33 @@ function watchRun(clickAt){
   }), 3000);
 }
 
+/* ---------- 受け取り箱（Claude などページの外から追加を頼んだ分） ----------
+   thumbs/inbox.js の window.INBOX = [{id, kind:'ig'|'site', ...}] を、ページを開いたときに取り込む。
+   一度取り込んだ id は覚えておき、あとで消しても二度と入れない。 */
+const INBOX_DONE_KEY = 'fun-sites-inbox-done';
+function applyInbox(){
+  const list = Array.isArray(window.INBOX) ? window.INBOX : [];
+  let done = []; try{ done = JSON.parse(localStorage.getItem(INBOX_DONE_KEY)) || []; }catch(e){}
+  const added = [];
+  for(const x of list){
+    if(!x || !x.id || done.includes(x.id) || findAny(x.id)) continue;
+    const now = Date.now();
+    if(x.kind === 'ig'){
+      const handle = parseHandle(x.handle || x.url || ''); if(!handle) continue;
+      state.ig.push({ id:x.id, handle, url:igUrl(handle), name:x.name||'', memo:x.memo||'', profile:x.profile||'', mail:'', group:'', stats:[], created:now, updated:now });
+      added.push('@' + handle);
+    }else if(x.url){
+      state.items.push({ id:x.id, url:normUrl(x.url), title:x.title||'', memo:x.memo||'', mail:'', group:'', created:now });
+      added.push(x.title || host(x.url));
+    }
+    done.push(x.id);
+  }
+  localStorage.setItem(INBOX_DONE_KEY, JSON.stringify(done));
+  if(added.length){ save(); render(); toast(`追加しました：${added.join('、')}`); }
+}
+
 setTab(tab);
+loadThumbsScript('inbox.js', applyInbox);
 loadThumbsScript('titles.js', applyAutoTitles);
 loadThumbsScript('ig-analysis.js', renderList);   // Instagram の AI 分析（tools/ig-analyze.mjs が書く）
 readStatus(st => {
