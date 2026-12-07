@@ -9,7 +9,7 @@
 //   node tools/publish.mjs            本番
 //   node tools/publish.mjs --dry-run  書き出し・コミットをせず、結果だけ表示
 
-import { readFileSync, writeFileSync, existsSync, appendFileSync, mkdtempSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, appendFileSync, mkdtempSync, mkdirSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
@@ -25,6 +25,16 @@ const CACHE = join(ROOT, 'tools', 'publish-cache.json');
 const LOG = join(ROOT, 'tools', 'publish.log');
 const DRY = process.argv.includes('--dry-run');
 const MODEL = process.env.PUBLISH_MODEL || 'sonnet';
+
+// ページの「今すぐ実行」ボタンが、実行中か・終わったか・何をしたかを読むためのファイル（thumbs/ は公開しない）
+const STATUS = join(ROOT, 'thumbs', 'status.js');
+function writeStatus(obj) {
+  if (DRY) return;
+  try {
+    mkdirSync(dirname(STATUS), { recursive: true });
+    writeFileSync(STATUS, '// tools/publish.mjs が自動で作るファイル。手で直さない。\nwindow.PUBLISH_STATUS = ' + JSON.stringify(obj) + ';\n');
+  } catch {}
+}
 
 function log(msg) {
   const line = `${new Date().toLocaleString('ja-JP')} ${msg}`;
@@ -60,6 +70,7 @@ const SYSTEM = `あなたは、個人が集めた「参考になるWebサイト�
    - 顧客名、個人名、連絡先
    削るときは該当する語句だけを取り除き、残りの文言は一字も書き換えない。全部が該当するなら空文字にする。
 3. publish：そのサイト自体を公開してよいか。社内システム、管理画面、テスト環境、ログイン後のページ、URLに鍵やトークンが含まれる限定共有リンク、タイトルに顧客名や個人名が入っているものは false。それ以外は true。
+   url が instagram.com のアカウントページのものは、保存したInstagramアカウントです（title は「@アカウント名 表示名」）。企業・店舗・ブランド・クリエイターなど公に発信しているアカウントは true。一般の個人の私的なアカウントと読み取れるもの、顧客と読み取れるものは false。
 
 出力は次の形のJSON配列だけにしてください。前置きや説明、コードブロックの囲みは付けません。
 [{"id":"…","publish":true,"url":"…","memo":"…","reason":"何を削ったか、または変更なしの理由を短く"}]`;
@@ -110,8 +121,15 @@ function main() {
   const cache = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, 'utf8')) : {};
   const keyOf = i => createHash('sha256').update(JSON.stringify([i.url, i.title || '', i.memo || ''])).digest('hex');
 
-  // まだ判断していないサイトだけAIに見せる
-  const todo = raw.items.filter(i => !cache[keyOf(i)]);
+  // Instagram アカウント（raw.ig）も、サイトと同じ形に直して同じ点検にかける
+  // 公開するのはアカウント名・表示名・点検済みのメモだけ。profile・数字・mail は載せない（AIにも見せない）
+  const igViews = (Array.isArray(raw.ig) ? raw.ig : []).map(a => ({
+    id: a.id, url: a.url, title: '@' + a.handle + (a.name ? ' ' + a.name : ''), memo: a.memo || '', src: a,
+  }));
+  const all = [...raw.items, ...igViews];
+
+  // まだ判断していないものだけAIに見せる
+  const todo = all.filter(i => !cache[keyOf(i)]);
   if (todo.length) {
     const sent = todo.map(i => ({ id: i.id, url: stripTracking(i.url), title: i.title || '', memo: i.memo || '' }));
     let answers = [];
@@ -144,14 +162,23 @@ function main() {
     if (!c || !c.publish) continue;
     items.push({ id: i.id, url: c.url, title: i.title || '', memo: c.memo, group: i.group || '', created: i.created });
   }
-  const used = new Set(items.map(i => i.group));
+  const instagram = [];
+  for (const v of igViews) {
+    const c = cache[keyOf(v)];
+    if (!c || !c.publish) continue;
+    instagram.push({ id: v.id, handle: v.src.handle, url: c.url, name: v.src.name || '', memo: c.memo, group: v.src.group || '', created: v.src.created });
+  }
+  const used = new Set([...items, ...instagram].map(i => i.group));
   const groups = raw.groups.filter(g => used.has(g.id)).map(g => ({ id: g.id, name: g.name }));
-  const next = JSON.stringify({ groups, items }, null, 2) + '\n';
+  const data = { groups, items };
+  if (instagram.length) data.instagram = instagram;
+  const next = JSON.stringify(data, null, 2) + '\n';
+  const counts = `公開 ${items.length} 件 / 元データ ${raw.items.length} 件` + (igViews.length ? `（Instagram 公開 ${instagram.length} / ${igViews.length} 件）` : '');
 
-  if (DRY) { console.log(next); log(`[dry-run] 公開 ${items.length} 件 / 元データ ${raw.items.length} 件`); return; }
+  if (DRY) { console.log(next); log(`[dry-run] ${counts}`); return; }
 
   // 今ある判断だけ残して保存（消したサイトの分は捨てる）
-  const live = new Set(raw.items.map(keyOf));
+  const live = new Set(all.map(keyOf));
   writeFileSync(CACHE, JSON.stringify(Object.fromEntries(Object.entries(cache).filter(([k]) => live.has(k))), null, 2) + '\n');
 
   const prev = existsSync(OUT) ? readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') : '';
@@ -159,16 +186,27 @@ function main() {
     writeFileSync(OUT, next);
     git('add', '--', 'bookmarks-data.json');
     git('commit', '-m', `保存データを更新（自動・${new Date().toLocaleDateString('sv-SE')}）`, '--', 'bookmarks-data.json');
-    log(`コミットしました：公開 ${items.length} 件 / 元データ ${raw.items.length} 件`);
+    log(`コミットしました：${counts}`);
   } else {
-    log(`変更なし：公開 ${items.length} 件 / 元データ ${raw.items.length} 件`);
+    log(`変更なし：${counts}`);
   }
   // 前回プッシュに失敗した分も含めて送る
   if (git('rev-list', '--count', '@{u}..HEAD') !== '0') { git('push', 'origin', 'HEAD'); log('GitHubへプッシュしました'); }
 }
+
+const started = Date.now();
+const logFrom = existsSync(LOG) ? statSync(LOG).size : 0;
+writeStatus({ state: 'running', started });
 
 try { main(); }
 catch (e) { log('エラー: ' + e.message); process.exitCode = 1; }
 
 // ついでにサムネイルも足りない分を作る（失敗しても公開の結果には影響させない）
 if (!DRY) spawnSync(process.execPath, [join(ROOT, 'tools', 'thumbs.mjs')], { stdio: 'inherit', windowsHide: true });
+// 保存した Instagram アカウントの AI 分析（中身が変わった分だけ。これも公開の結果には影響させない）
+if (!DRY) spawnSync(process.execPath, [join(ROOT, 'tools', 'ig-analyze.mjs')], { stdio: 'inherit', windowsHide: true });
+
+// 今回ログに書いた行（サムネイル分も含む）をページに渡す
+let lines = [];
+try { lines = readFileSync(LOG).subarray(logFrom).toString('utf8').split(/\r?\n/).filter(Boolean); } catch {}
+writeStatus({ state: process.exitCode ? 'error' : 'done', started, finished: Date.now(), lines });

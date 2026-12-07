@@ -17,6 +17,7 @@
   }
 }
 *{box-sizing:border-box}
+[hidden]{display:none !important}
 body{margin:0;background:var(--bg);color:var(--text);
   font-family:"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;font-size:14px;line-height:1.5}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -37,6 +38,13 @@ aside h1{font-size:17px;margin:0 0 16px 6px}
 .addgroup input{flex:1;min-width:0}
 .tools{margin-top:24px;display:flex;flex-direction:column;gap:6px}
 .tools button{text-align:left}
+.run{margin-top:8px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.run button:disabled{opacity:.6;cursor:wait}
+.run .st{font-size:12px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.run .st.err{color:var(--danger)}
+.run details{font-size:12px;color:var(--muted)}
+.run details summary{cursor:pointer}
+.run details div{margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
 main{padding:20px 24px;max-width:1100px;width:100%}
 .addbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:var(--shadow);
   display:grid;grid-template-columns:2fr 1.3fr 1fr auto;gap:8px}
@@ -72,11 +80,35 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 .card .mail pre{margin:6px 0 2px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;
   font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;cursor:text}
 .card .foot{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-top:4px}
-.card .foot .tag{background:var(--bg);border-radius:20px;padding:1px 8px}
+.card .foot .tag{background:var(--bg);border-radius:20px;padding:1px 8px;white-space:nowrap}
 .card .foot .sp{flex:1}
 .card .foot button{border:0;background:none;cursor:pointer;color:var(--muted);padding:2px 4px}
 .card .foot button:hover{color:var(--accent)}
 .card .foot button.del:hover{color:var(--danger)}
+.tabs{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:8px 16px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:600}
+.tabs button:hover{color:var(--text)}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.tabs .n{font-weight:400;font-size:12px;margin-left:4px}
+.card .avatar{width:34px;height:34px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;
+  background:linear-gradient(45deg,#f9a825,#e91e63 55%,#7b1fa2)}
+.card .sub{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .stats{display:flex;align-items:center;gap:10px;font-size:13px;flex-wrap:wrap}
+.card .stats b{font-size:16px}
+.card .stats .up{color:#1f8a4c}.card .stats .down{color:var(--danger)}
+.card .stats svg{flex:none}
+.card .ai{font-size:12px;cursor:default}
+.card .ai summary{cursor:pointer;color:var(--accent);user-select:none}
+.card .ai div{margin:6px 0 2px;padding:8px 10px;background:var(--accent-soft);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+.card .ai.wait summary{color:var(--muted)}
+.statrows{max-height:180px;overflow:auto;font-size:12px;border:1px solid var(--line);border-radius:8px}
+.statrows table{width:100%;border-collapse:collapse}
+.statrows td,.statrows th{padding:3px 8px;border-bottom:1px solid var(--line);text-align:right}
+.statrows td:first-child,.statrows th:first-child{text-align:left}
+.statrows button{border:0;background:none;cursor:pointer;color:var(--muted)}
+.statrows button:hover{color:var(--danger)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid3 label,.lbl{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .empty{color:var(--muted);padding:40px;text-align:center;border:1px dashed var(--line);border-radius:12px}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);width:min(520px,92vw)}
 dialog::backdrop{background:rgba(0,0,0,.35)}
@@ -108,11 +140,31 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
       <button class="btn" id="importBtn">⬆ バックアップから読み込み</button>
       <input type="file" id="importFile" accept=".json,application/json" hidden>
       <button class="btn" id="fileBtn" hidden>💾 ファイルへ自動保存：未設定</button>
+      <div class="run">
+        <button class="btn" id="runBtn" title="毎日12時の処理（Chromeのデータ取り込み・タイトル取得・GitHubへ公開・サムネイル撮影・Instagram分析）を今すぐ動かします">▶ 今すぐ実行（12時の処理）</button>
+        <div class="st" id="runStatus"></div>
+        <details id="runLog" hidden><summary>実行の記録</summary><div></div></details>
+      </div>
     </div>
   </aside>
 
   <main>
-    <div class="addbox">
+    <div class="tabs" id="tabs">
+      <button data-tab="site">🌐 Webサイト<span class="n" id="nSite"></span></button>
+      <button data-tab="ig">📷 Instagram<span class="n" id="nIg"></span></button>
+    </div>
+
+    <div class="addbox" id="igBox" hidden>
+      <input id="igHandle" placeholder="@アカウント名 か URL を貼り付け（Enter で追加）">
+      <input id="igName" placeholder="表示名・会社名（任意）">
+      <select id="igGroup"></select>
+      <button class="btn primary" id="igAddBtn">追加</button>
+      <textarea id="igMemo" placeholder="メモ（どこが参考になるか など・任意）"></textarea>
+      <textarea id="igProfile" placeholder="プロフィール文・投稿の印象（任意。ここに貼った内容をもとに AI が分析します。GitHub には公開されません）"></textarea>
+      <textarea id="igMail" placeholder="届いたメールの文章（任意・貼り付け可。GitHub には公開されません）"></textarea>
+    </div>
+
+    <div class="addbox" id="siteBox">
       <input id="url" placeholder="URL を貼り付け（Enter で追加）">
       <input id="title" placeholder="タイトル（空なら翌12時に自動で入る）">
       <select id="group"></select>
@@ -141,10 +193,29 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
     <input id="eTitle" placeholder="タイトル">
     <select id="eGroup"></select>
     <textarea id="eMemo" rows="4" placeholder="メモ"></textarea>
+    <textarea id="eProfile" rows="6" placeholder="プロフィール文・投稿の印象（AI 分析のもと。GitHub には公開されません）"></textarea>
     <textarea id="eMail" rows="8" placeholder="届いたメールの文章（GitHub には公開されません）"></textarea>
     <div class="row">
       <button class="btn" value="cancel" formnovalidate>キャンセル</button>
       <button class="btn primary" value="ok">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="statDlg">
+  <form method="dialog" id="statForm">
+    <strong id="statTitle">数字を記録</strong>
+    <div class="grid3">
+      <label>日付<input type="date" id="sDate" required></label>
+      <label>フォロワー<input type="number" id="sFollowers" min="0" inputmode="numeric"></label>
+      <label>フォロー中<input type="number" id="sFollowing" min="0" inputmode="numeric"></label>
+      <label>投稿数<input type="number" id="sPosts" min="0" inputmode="numeric"></label>
+    </div>
+    <label class="lbl">気づいたこと（任意）<input id="sNote" placeholder="例：リール中心に変わった／キャンペーン中"></label>
+    <div class="statrows" id="statRows"></div>
+    <div class="row">
+      <button class="btn" value="cancel" formnovalidate>閉じる</button>
+      <button class="btn primary" value="ok">記録する</button>
     </div>
   </form>
 </dialog>
@@ -163,11 +234,28 @@ let editingId = null;
 function load(){
   try{
     const s = JSON.parse(localStorage.getItem(KEY));
-    if(s && Array.isArray(s.items) && Array.isArray(s.groups)) return s;
+    if(s && Array.isArray(s.items) && Array.isArray(s.groups)){ if(!Array.isArray(s.ig)) s.ig = []; return s; }
   }catch(e){}
-  return {groups:[], items:[]};
+  return {groups:[], items:[], ig:[]};
 }
+
+/* ---------- タブ（Webサイト / Instagram） ----------
+   グループは両方で共通。Instagram アカウントは state.ig に入る */
+const TAB_KEY = 'fun-sites-tab';   // 開いていたタブだけを覚える（データとは別のキー）
+let tab = localStorage.getItem(TAB_KEY) === 'ig' ? 'ig' : 'site';
+const listOf = () => tab === 'ig' ? state.ig : state.items;
+const findAny = id => state.items.find(i=>i.id===id) || state.ig.find(a=>a.id===id);
+const isIg = x => state.ig.includes(x);
+function setTab(t){
+  tab = t; localStorage.setItem(TAB_KEY, t);
+  $('siteBox').hidden = t !== 'site'; $('igBox').hidden = t !== 'ig';
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('search').value = ''; render();
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(b) setTab(b.dataset.tab); });
+let lastSaveAt = 0;
 function save(){
+  lastSaveAt = Date.now();
   try{ localStorage.setItem(KEY, JSON.stringify(state)); }
   catch(e){ toast('保存に失敗しました（ブラウザの保存領域を確認してください）'); }
   writeFile();
@@ -259,7 +347,8 @@ function esc(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;
 
 /* ---------- グループ ---------- */
 function renderGroups(){
-  const count = id => state.items.filter(i => id===ALL ? true : i.group===id).length;
+  const count = id => listOf().filter(i => id===ALL ? true : i.group===id).length;
+  $('nSite').textContent = state.items.length; $('nIg').textContent = state.ig.length;
   const rows = [{id:ALL,name:'すべて',fixed:true}, ...state.groups, {id:NONE,name:'未分類',fixed:true}];
   $('groups').innerHTML = rows.map((g,i) => `
     ${i===rows.length-1 ? '<div class="sep"></div>' : ''}
@@ -269,9 +358,11 @@ function renderGroups(){
       <span class="count">${count(g.id)}</span>
     </li>`).join('');
   const opts = state.groups.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('') + `<option value="">未分類</option>`;
-  for(const sel of [$('group'), $('eGroup')]){ const v = sel.value; sel.innerHTML = opts; sel.value = v; }
-  if(current!==ALL) $('group').value = current;
-  if($('group').selectedIndex<0) $('group').value = NONE;
+  for(const sel of [$('group'), $('igGroup'), $('eGroup')]){ const v = sel.value; sel.innerHTML = opts; sel.value = v; }
+  for(const sel of [$('group'), $('igGroup')]){
+    if(current!==ALL) sel.value = current;
+    if(sel.selectedIndex<0) sel.value = NONE;
+  }
 }
 
 $('groups').addEventListener('click', e => {
@@ -285,8 +376,8 @@ $('groups').addEventListener('click', e => {
   }
   if(act==='del'){
     const g = state.groups.find(g=>g.id===id);
-    if(!confirm(`グループ「${g.name}」を削除しますか？\n中のサイトは「未分類」に移動します。`)) return;
-    state.items.forEach(i => { if(i.group===id) i.group = NONE; });
+    if(!confirm(`グループ「${g.name}」を削除しますか？\n中のサイト・Instagram アカウントは「未分類」に移動します。`)) return;
+    [...state.items, ...state.ig].forEach(i => { if(i.group===id) i.group = NONE; });
     state.groups = state.groups.filter(x=>x.id!==id);
     if(current===id) current = ALL;
     save(); render(); return;
@@ -308,7 +399,7 @@ $('groups').addEventListener('dragleave', e => { const li=e.target.closest('li')
 $('groups').addEventListener('drop', e => {
   const li = e.target.closest('li'); if(!li) return;
   e.preventDefault(); li.classList.remove('drop');
-  const item = state.items.find(i=>i.id===e.dataTransfer.getData('text/x-item'));
+  const item = findAny(e.dataTransfer.getData('text/x-item'));
   if(item){ item.group = li.dataset.id; save(); render(); toast(`「${groupName(item.group)}」に移動しました`); }
 });
 
@@ -333,23 +424,141 @@ function addItem(){
 $('addBtn').onclick = addItem;
 for(const id of ['url','title']) $(id).addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing) addItem(); });
 
+/* ---------- Instagram アカウント ----------
+   数字（フォロワー数など）は見たときに手で記録する。プロフィール文・投稿の印象（profile）と数字をもとに、
+   毎日の自動処理（tools/ig-analyze.mjs）が AI 分析を書いて thumbs/ig-analysis.js に置く。
+   updated は「分析のもとが変わった時刻」。分析の basis と違えば、次の実行で分析し直される。 */
+function parseHandle(s){
+  s = s.trim();
+  const m = /instagram\.com\/([A-Za-z0-9._]{1,30})/i.exec(s);
+  const h = m ? m[1] : s.replace(/^@/, '').replace(/\/+$/, '');
+  return /^[A-Za-z0-9._]{1,30}$/.test(h) && !/^(p|reel|reels|stories|explore|accounts)$/i.test(h) ? h.toLowerCase() : '';
+}
+const igUrl = h => `https://www.instagram.com/${h}/`;
+function addIg(){
+  const handle = parseHandle($('igHandle').value);
+  if(!handle){ toast('アカウント名が読み取れません（@名前 か プロフィールのURL）'); $('igHandle').focus(); return; }
+  if(state.ig.some(a=>a.handle===handle) && !confirm(`@${handle} はもう登録されています。追加しますか？`)) return;
+  const now = Date.now();
+  state.ig.push({ id:uid(), handle, url:igUrl(handle), name:$('igName').value.trim(), memo:$('igMemo').value.trim(),
+    profile:$('igProfile').value.trim(), mail:$('igMail').value.trim(), group:$('igGroup').value, stats:[], created:now, updated:now });
+  for(const id of ['igHandle','igName','igMemo','igProfile','igMail']) $(id).value = '';
+  save(); render(); toast('追加しました'); $('igHandle').focus();
+}
+$('igAddBtn').onclick = addIg;
+for(const id of ['igHandle','igName']) $(id).addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing) addIg(); });
+
+const num = n => n==null || n==='' ? '—' : Number(n).toLocaleString('ja-JP');
+const byDate = a => [...(a.stats||[])].sort((x,y)=>x.date.localeCompare(y.date));
+function spark(pts){
+  if(pts.length < 2) return '';
+  const W=90, H=26, xs=pts.map(p=>Date.parse(p.date)), ys=pts.map(p=>p.followers);
+  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const px = t => x1===x0 ? W/2 : 2+(t-x0)/(x1-x0)*(W-4), py = v => y1===y0 ? H/2 : H-2-(v-y0)/(y1-y0)*(H-4);
+  const d = pts.map((p,i)=>`${i?'L':'M'}${px(xs[i]).toFixed(1)},${py(ys[i]).toFixed(1)}`).join('');
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><title>フォロワーの推移</title><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.6"/></svg>`;
+}
+function statsHtml(a){
+  const all = byDate(a);
+  if(!all.length) return '<div class="sub">数字はまだ記録していません（📊 から記録）</div>';
+  const f = all.filter(s => s.followers!=null), last = all[all.length-1];
+  let diff = '';
+  if(f.length >= 2){
+    const b = f[f.length-1], p = f[f.length-2], d = b.followers - p.followers;
+    diff = `<span class="${d>=0?'up':'down'}">${d>=0?'+':''}${num(d)}</span><span class="sub">（${Math.round((Date.parse(b.date)-Date.parse(p.date))/864e5)}日間）</span>`;
+  }
+  return `<div class="stats">${f.length ? `<span>フォロワー <b>${num(f[f.length-1].followers)}</b></span>` : ''}${diff}${spark(f)}</div>
+    <div class="sub">投稿 ${num(last.posts)}・フォロー中 ${num(last.following)}（${esc(last.date.replace(/-/g,'/'))} 時点・記録 ${all.length} 回）</div>`;
+}
+function aiHtml(a){
+  const r = (window.IG_ANALYSIS || {})[a.id];
+  if(!a.profile && !(a.stats||[]).length) return '<div class="sub">🤖 プロフィール文か数字を入れると、AI が分析します</div>';
+  if(r && r.basis === (a.updated || a.created)) return `<details class="ai"><summary>🤖 AI分析（${fmt(r.at)}）</summary><div>${esc(r.text)}</div></details>`;
+  return `<details class="ai wait"><summary>🤖 次の実行（12時 か「今すぐ実行」）で${r ? '分析し直します' : '分析します'}</summary>${r ? `<div>前回の分析（${fmt(r.at)}）：\n${esc(r.text)}</div>` : ''}</details>`;
+}
+const igCard = a => `
+    <div class="card" draggable="true" data-id="${esc(a.id)}">
+      <div class="top">
+        <span class="avatar">${esc([...(a.name || a.handle)][0].toUpperCase())}</span>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+          <a class="title" href="${esc(a.url)}" target="_blank" rel="noopener" draggable="false">@${esc(a.handle)}</a>
+          ${a.name ? `<span class="sub">${esc(a.name)}</span>` : ''}
+        </div>
+      </div>
+      ${statsHtml(a)}
+      ${a.memo ? `<div class="memo">${esc(a.memo)}</div>` : ''}
+      ${a.profile ? `<details class="mail"><summary>📝 プロフィール・投稿の印象</summary><pre>${esc(a.profile)}</pre></details>` : ''}
+      ${aiHtml(a)}
+      ${a.mail ? `<details class="mail"><summary>✉ 届いたメール</summary><pre>${esc(a.mail)}</pre></details>` : ''}
+      <div class="foot">
+        <span class="tag">📁 ${esc(groupName(a.group))}</span>
+        <span>${new Date(a.created).toLocaleDateString('ja-JP')}</span>
+        <span class="sp"></span>
+        <button data-act="stat" title="フォロワー数などを記録">📊</button>
+        ${a.profile || (a.stats||[]).length ? '<button data-act="reai" title="次の実行で AI に分析し直してもらう">🤖</button>' : ''}
+        ${a.mail ? '<button data-act="copymail" title="メールの文章をコピー">✉</button>' : ''}
+        <button data-act="copy" title="URLをコピー">⧉</button>
+        <button data-act="edit" title="編集">✎</button>
+        <button data-act="del" class="del" title="削除">✕</button>
+      </div>
+    </div>`;
+
+/* 数字の記録 */
+let statId = null;
+function renderStatRows(a){
+  const list = byDate(a).reverse();
+  $('statRows').hidden = !list.length;
+  $('statRows').innerHTML = !list.length ? '' : `<table><tr><th>日付</th><th>フォロワー</th><th>フォロー中</th><th>投稿</th><th></th></tr>${
+    list.map(s => `<tr title="${esc(s.note || '')}"><td>${esc(s.date.replace(/-/g,'/'))}${s.note ? ' 💬' : ''}</td><td>${num(s.followers)}</td><td>${num(s.following)}</td><td>${num(s.posts)}</td>
+      <td><button type="button" data-date="${esc(s.date)}" title="この記録を消す">✕</button></td></tr>`).join('')}</table>`;
+}
+function openStat(a){
+  statId = a.id;
+  $('statTitle').textContent = `@${a.handle} の数字を記録`;
+  $('sDate').value = new Date().toLocaleDateString('sv-SE');
+  const last = byDate(a).pop() || {};
+  for(const [id,k] of [['sFollowers','followers'],['sFollowing','following'],['sPosts','posts']]){ $(id).value = ''; $(id).placeholder = last[k]!=null ? `前回 ${num(last[k])}` : ''; }
+  $('sNote').value = '';
+  renderStatRows(a);
+  $('statDlg').returnValue = '';
+  $('statDlg').showModal();
+}
+$('statRows').addEventListener('click', e => {
+  const d = e.target.dataset.date; if(!d) return;
+  const a = findAny(statId); if(!a || !confirm(`${d.replace(/-/g,'/')} の記録を消しますか？`)) return;
+  a.stats = a.stats.filter(s => s.date !== d); a.updated = Date.now();
+  save(); renderStatRows(a); renderList();
+});
+$('statDlg').addEventListener('close', () => {
+  if($('statDlg').returnValue !== 'ok') return;
+  const a = findAny(statId); if(!a) return;
+  const v = id => $(id).value === '' ? null : Math.max(0, Math.round(+$(id).value));
+  const s = { date:$('sDate').value, followers:v('sFollowers'), following:v('sFollowing'), posts:v('sPosts'), note:$('sNote').value.trim() };
+  if(s.followers==null && s.following==null && s.posts==null && !s.note){ toast('数字が入っていません'); return; }
+  a.stats = (a.stats || []).filter(x => x.date !== s.date).concat(s);   // 同じ日はあとの記録で上書き
+  a.updated = Date.now();
+  save(); render(); toast('記録しました');
+});
+
 function renderList(){
   const q = $('search').value.trim().toLowerCase();
-  let items = state.items.filter(i => current===ALL || i.group===current);
-  if(q) items = items.filter(i => [i.title,i.url,i.memo,i.mail||'',groupName(i.group)].join(' ').toLowerCase().includes(q));
+  let items = listOf().filter(i => current===ALL || i.group===current);
+  if(q) items = items.filter(i => [i.title||'',i.url,i.memo||'',i.mail||'',i.handle||'',i.name||'',i.profile||'',groupName(i.group)].join(' ').toLowerCase().includes(q));
   const sort = $('sort').value;
+  const label = i => tab==='ig' ? (i.name || i.handle) : (i.title || host(i.url));
   items.sort((a,b) => sort==='old' ? a.created-b.created
-    : sort==='title' ? (a.title||host(a.url)).localeCompare(b.title||host(b.url),'ja')
+    : sort==='title' ? label(a).localeCompare(label(b),'ja')
     : b.created-a.created);
   $('viewTitle').textContent = current===ALL ? 'すべて' : groupName(current);
   if(!items.length){
-    $('list').innerHTML = `<div class="empty">${q ? '見つかりませんでした' : 'まだありません。上の欄に URL を貼って追加しましょう'}</div>`;
+    $('list').innerHTML = `<div class="empty">${q ? '見つかりませんでした' : tab==='ig' ? 'まだありません。上の欄に @アカウント名 か URL を貼って追加しましょう' : 'まだありません。上の欄に URL を貼って追加しましょう'}</div>`;
     return;
   }
+  if(tab==='ig'){ $('list').innerHTML = items.map(igCard).join(''); return; }
   $('list').innerHTML = items.map(i => `
     <div class="card" draggable="true" data-id="${esc(i.id)}">
       <div class="thumb">
-        <img src="thumbs/${encodeURIComponent(i.id)}.png" alt="" loading="lazy" draggable="false" onerror="this.parentNode.classList.add('none');this.remove()">
+        <img src="thumbs/${encodeURIComponent(i.id)}.png${thumbVer ? '?v=' + thumbVer : ''}" alt="" loading="lazy" draggable="false" onerror="this.parentNode.classList.add('none');this.remove()">
         <span>${esc(host(i.url))}<br>サムネイルはまだありません</span>
       </div>
       <div class="top">
@@ -376,35 +585,57 @@ $('list').addEventListener('click', e => {
   if(!act){
     // リンク以外のカード部分をクリックしても開く
     const c = e.target.closest('.card');
-    if(c && !e.target.closest('a, .mail')) window.open(state.items.find(i=>i.id===c.dataset.id).url, '_blank', 'noopener');
+    if(c && !e.target.closest('a, .mail, .ai')) window.open(findAny(c.dataset.id).url, '_blank', 'noopener');
     return;
   }
-  const item = state.items.find(i=>i.id===e.target.closest('.card').dataset.id);
+  const item = findAny(e.target.closest('.card').dataset.id);
+  const ig = isIg(item);
   if(act==='del'){
-    if(!confirm(`「${item.title || host(item.url)}」を削除しますか？`)) return;
-    state.items = state.items.filter(i=>i!==item); save(); render();
+    if(!confirm(`「${ig ? '@' + item.handle : item.title || host(item.url)}」を削除しますか？`)) return;
+    if(ig) state.ig = state.ig.filter(i=>i!==item); else state.items = state.items.filter(i=>i!==item);
+    save(); render();
+  }else if(act==='stat'){
+    openStat(item);
+  }else if(act==='reai'){
+    item.updated = Date.now(); save(); renderList(); toast('次の実行で分析し直します');
   }else if(act==='copy'){
     navigator.clipboard.writeText(item.url).then(()=>toast('URLをコピーしました'), ()=>toast('コピーできませんでした'));
   }else if(act==='copymail'){
     navigator.clipboard.writeText(item.mail || '').then(()=>toast('メールの文章をコピーしました'), ()=>toast('コピーできませんでした'));
   }else if(act==='edit'){
     editingId = item.id;
-    $('eUrl').value = item.url; $('eTitle').value = item.title; $('eMemo').value = item.memo; $('eMail').value = item.mail || ''; $('eGroup').value = item.group;
+    $('eUrl').value = ig ? '@' + item.handle : item.url;
+    $('eUrl').placeholder = ig ? '@アカウント名 か URL' : 'URL';
+    $('eTitle').value = ig ? item.name || '' : item.title;
+    $('eTitle').placeholder = ig ? '表示名・会社名' : 'タイトル';
+    $('eMemo').value = item.memo; $('eMail').value = item.mail || ''; $('eGroup').value = item.group;
+    $('eProfile').hidden = !ig; $('eProfile').value = ig ? item.profile || '' : '';
+    $('editDlg').returnValue = '';
     $('editDlg').showModal();
   }
 });
 $('list').addEventListener('dragstart', e => {
   const c = e.target.closest('.card'); if(!c) return;
-  if(e.target.closest && e.target.closest('.mail pre')){ e.preventDefault(); return; }   // メール文章の上ではカードを動かさない
+  if(e.target.closest && e.target.closest('.mail pre, .ai div')){ e.preventDefault(); return; }   // メール文章の上ではカードを動かさない
   e.dataTransfer.setData('text/x-item', c.dataset.id); c.classList.add('dragging');
 });
 $('list').addEventListener('dragend', e => { const c=e.target.closest('.card'); if(c) c.classList.remove('dragging'); });
 
 $('editDlg').addEventListener('close', () => {
   if($('editDlg').returnValue!=='ok') return;
-  const item = state.items.find(i=>i.id===editingId); if(!item) return;
-  item.url = normUrl($('eUrl').value) || item.url;
-  item.title = $('eTitle').value.trim(); item.memo = $('eMemo').value.trim(); item.mail = $('eMail').value.trim(); item.group = $('eGroup').value;
+  const item = findAny(editingId); if(!item) return;
+  if(isIg(item)){
+    const basis = () => JSON.stringify([item.handle, item.name, item.memo, item.profile]);
+    const before = basis();
+    const h = parseHandle($('eUrl').value);
+    if(h){ item.handle = h; item.url = igUrl(h); }
+    item.name = $('eTitle').value.trim(); item.profile = $('eProfile').value.trim();
+    item.memo = $('eMemo').value.trim(); item.mail = $('eMail').value.trim(); item.group = $('eGroup').value;
+    if(basis() !== before) item.updated = Date.now();   // 分析のもとが変わったら、次の実行で分析し直す
+  }else{
+    item.url = normUrl($('eUrl').value) || item.url;
+    item.title = $('eTitle').value.trim(); item.memo = $('eMemo').value.trim(); item.mail = $('eMail').value.trim(); item.group = $('eGroup').value;
+  }
   save(); render(); toast('保存しました');
 });
 
@@ -425,10 +656,12 @@ $('importFile').onchange = async e => {
   try{
     const s = JSON.parse(await f.text());
     if(!Array.isArray(s.items) || !Array.isArray(s.groups)) throw 0;
-    const merge = state.items.length && confirm('今のデータに「追加（マージ）」しますか？\nキャンセルで「置き換え」になります。');
+    if(!Array.isArray(s.ig)) s.ig = [];
+    const merge = (state.items.length || state.ig.length) && confirm('今のデータに「追加（マージ）」しますか？\nキャンセルで「置き換え」になります。');
     if(merge){
       for(const g of s.groups) if(!state.groups.some(x=>x.id===g.id)) state.groups.push(g);
       for(const i of s.items) if(!state.items.some(x=>x.id===i.id)) state.items.push(i);
+      for(const a of s.ig) if(!state.ig.some(x=>x.id===a.id)) state.ig.push(a);
     }else state = s;
     save(); current = ALL; render(); toast('読み込みました');
   }catch(err){ toast('読み込めないファイルです'); }
@@ -449,13 +682,80 @@ function applyAutoTitles(){
   }
   if(n){ save(); render(); toast(`タイトルを ${n} 件、自動で入れました`); }
 }
-render();
-{
+// thumbs/ の自動生成ファイル（titles.js・status.js）を読み直す。無ければ何もしない
+function loadThumbsScript(name, done){
   const s = document.createElement('script');
-  s.src = 'thumbs/titles.js?' + Date.now();   // 無ければ何もしない
-  s.onload = applyAutoTitles;
+  s.src = `thumbs/${name}?${Date.now()}`;
+  s.onload = s.onerror = () => { s.remove(); done(); };
   document.head.appendChild(s);
 }
+
+/* ---------- 今すぐ実行（毎日12時の処理を、待たずに動かす） ----------
+   ボタン → note-web-site-run: リンク → tools/run-now.vbs → タスク note-web-site-publish を今すぐ開始。
+   （リンクの登録は tools/register-run-button.ps1。この登録がないと何も起きない）
+   進み具合は tools/publish.mjs が書く thumbs/status.js を数秒おきに読んで表示する。 */
+let thumbVer = 0, runPoll = null;
+const fmt = t => new Date(t).toLocaleString('ja-JP', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'});
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function showRunStatus(st, msg, err){
+  $('runStatus').textContent = msg || (
+    !st ? '' :
+    st.state==='running' ? `実行中…（${fmt(st.started)} 開始）` :
+    `前回：${fmt(st.finished || st.started)} ${st.state==='error' ? 'エラーあり' : '完了'}`);
+  $('runStatus').classList.toggle('err', !!err || (!msg && st && st.state==='error'));
+  const lines = st && st.lines || [];
+  $('runLog').hidden = !lines.length;
+  $('runLog').querySelector('div').textContent = lines.map(l => l.replace(/^\S+ \S+ /, '')).join('\n');
+}
+function readStatus(done){ window.PUBLISH_STATUS = null; loadThumbsScript('status.js', () => done(window.PUBLISH_STATUS)); }
+
+$('runBtn').onclick = async () => {
+  const b = $('runBtn');
+  b.disabled = true;
+  // 直前に追加・編集した分が取り込まれるように、ファイルへの保存と Chrome の書き込みを待つ
+  if(fileHandle) await writeFile();
+  const wait = 6000 - (Date.now() - lastSaveAt);
+  if(wait > 0){ showRunStatus(null, '直前の保存が反映されるのを待っています…'); await sleep(wait); }
+
+  const clickAt = Date.now();
+  const a = document.createElement('a'); a.href = 'note-web-site-run:go'; a.click();
+  showRunStatus(null, '開始しています…（Chrome に「開きますか？」と聞かれたら「開く」を押してください）');
+  watchRun(clickAt);
+};
+
+// 実行が終わるまで見張る（ボタンを押したとき・実行中にページを開き直したとき）
+function watchRun(clickAt){
+  const b = $('runBtn');
+  b.disabled = true;
+  clearInterval(runPoll);
+  runPoll = setInterval(() => readStatus(st => {
+    const mine = st && st.started >= clickAt - 5000;
+    const elapsed = Date.now() - clickAt;
+    if(!mine){
+      if(elapsed > 180000){ clearInterval(runPoll); b.disabled = false; readStatus(showRunStatus); }
+      else if(elapsed > 30000) showRunStatus(null, 'まだ始まっていません。Chrome の確認で「開く」を押したか確認してください。\n（何も聞かれない場合は、ボタンの登録ができていません）', true);
+      return;
+    }
+    if(st.state === 'running'){ showRunStatus(st); return; }
+    // 終わった：取ったタイトルとサムネイルをこの画面にも反映する
+    clearInterval(runPoll); b.disabled = false;
+    showRunStatus(st);
+    thumbVer = Date.now();
+    window.AUTO_TITLES = null;
+    loadThumbsScript('titles.js', () => { applyAutoTitles(); renderList(); });
+    loadThumbsScript('ig-analysis.js', renderList);
+    toast(st.state === 'error' ? '終わりました（エラーあり。「実行の記録」を見てください）' : '終わりました');
+  }), 3000);
+}
+
+setTab(tab);
+loadThumbsScript('titles.js', applyAutoTitles);
+loadThumbsScript('ig-analysis.js', renderList);   // Instagram の AI 分析（tools/ig-analyze.mjs が書く）
+readStatus(st => {
+  showRunStatus(st);
+  // 実行中に開き直した場合も、終わるまで見張って結果を反映する（30分以上前の「実行中」は止まったものとみなす）
+  if(st && st.state === 'running' && Date.now() - st.started < 30 * 60000) watchRun(st.started);
+});
 </script>
 </body>
 </html>
