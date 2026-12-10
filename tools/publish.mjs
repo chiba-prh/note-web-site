@@ -122,7 +122,7 @@ function main() {
   const keyOf = i => createHash('sha256').update(JSON.stringify([i.url, i.title || '', i.memo || ''])).digest('hex');
 
   // Instagram アカウント（raw.ig）も、サイトと同じ形に直して同じ点検にかける
-  // 公開するのはアカウント名・表示名・点検済みのメモだけ。profile・数字・mail は載せない（AIにも見せない）
+  // 公開するのはアカウント名・表示名・点検済みのメモ・届いたメール（そのまま）。profile・数字は載せない（AIにも見せない）
   const igViews = (Array.isArray(raw.ig) ? raw.ig : []).map(a => ({
     id: a.id, url: a.url, title: '@' + a.handle + (a.name ? ' ' + a.name : ''), memo: a.memo || '', src: a,
   }));
@@ -155,18 +155,18 @@ function main() {
   }
 
   // 判断済みのものだけ公開用に並べる（判断できなかったものは載せない）
-  // ここに書いた項目だけが公開される。届いたメールの文章（mail）は入れない（AIにも見せない）
+  // ここに書いた項目だけが公開される。届いたメールの文章（mail）は点検せずそのまま載せる（ユーザー判断・2026-12-10）
   const items = [];
   for (const i of raw.items) {
     const c = cache[keyOf(i)];
     if (!c || !c.publish) continue;
-    items.push({ id: i.id, url: c.url, title: i.title || '', memo: c.memo, group: i.group || '', created: i.created });
+    items.push({ id: i.id, url: c.url, title: i.title || '', memo: c.memo, ...(i.mail && i.mail.trim() ? { mail: i.mail } : {}), group: i.group || '', created: i.created });
   }
   const instagram = [];
   for (const v of igViews) {
     const c = cache[keyOf(v)];
     if (!c || !c.publish) continue;
-    instagram.push({ id: v.id, handle: v.src.handle, url: c.url, name: v.src.name || '', memo: c.memo, group: v.src.group || '', created: v.src.created });
+    instagram.push({ id: v.id, handle: v.src.handle, url: c.url, name: v.src.name || '', memo: c.memo, ...(v.src.mail && v.src.mail.trim() ? { mail: v.src.mail } : {}), group: v.src.group || '', created: v.src.created });
   }
   const used = new Set([...items, ...instagram].map(i => i.group));
   const groups = raw.groups.filter(g => used.has(g.id)).map(g => ({ id: g.id, name: g.name }));
